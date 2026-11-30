@@ -5,6 +5,8 @@ public class MovieInfo {
     private String name;
     private String overview;
     private String posterPath;
+    private double averageRating;
+    private int ratingCount;
 
     public MovieInfo() {
     }
@@ -14,6 +16,13 @@ public class MovieInfo {
         this.name = name;
         this.overview = overview;
         this.posterPath = posterPath;
+    }
+
+    public MovieInfo(String movieId, String name, String overview, String posterPath,
+            double averageRating, int ratingCount) {
+        this(movieId, name, overview, posterPath);
+        this.averageRating = averageRating;
+        this.ratingCount = ratingCount;
     }
 
     public String getMovieId() {
@@ -46,5 +55,21 @@ public class MovieInfo {
 
     public void setPosterPath(String posterPath) {
         this.posterPath = posterPath;
+    }
+
+    public double getAverageRating() {
+        return averageRating;
+    }
+
+    public void setAverageRating(double averageRating) {
+        this.averageRating = averageRating;
+    }
+
+    public int getRatingCount() {
+        return ratingCount;
+    }
+
+    public void setRatingCount(int ratingCount) {
+        this.ratingCount = ratingCount;
     }
 }

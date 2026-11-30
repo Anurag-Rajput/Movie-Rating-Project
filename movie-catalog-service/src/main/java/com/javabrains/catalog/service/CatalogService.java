@@ -34,7 +34,8 @@ public class CatalogService {
                         + rating.getMovieId());
             }
             catalog.add(new CatalogItem(movie.getName(), movie.getOverview(),
-                    movie.getPosterPath(), rating.getRating()));
+                    movie.getPosterPath(), rating.getRating(),
+                    movie.getAverageRating(), movie.getRatingCount()));
         }
         return new CatalogResponse(userId, catalog, false, "Catalog loaded");
     }

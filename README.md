@@ -40,6 +40,8 @@ Set `MOVIEDB_API_KEY` to use live movie metadata; without it, the movie-info ser
 
 - `GET http://localhost:8081/catalog/1` — aggregated user catalog.
 - `GET http://localhost:8081/catalog-resilient/1` — same catalog behind a Resilience4j circuit breaker.
+- `POST http://localhost:8081/catalog/1/ratings` — submit or replace a movie rating through the orchestrated Saga.
+- `GET http://localhost:8081/catalog/sagas/{sagaId}` — current Saga state and its audit events.
 - `GET http://localhost:8081/configuration` — externally configured message.
 - `POST http://localhost:8081/actuator/refresh` — reload refresh-scoped config from Config Server.
 - `GET http://localhost:8082/movies/550` — movie details.
@@ -54,8 +56,19 @@ Invoke-RestMethod -Method Post -Uri "http://localhost:8081/actuator/refresh" -Co
 Invoke-RestMethod "http://localhost:8081/configuration"
 ```
 
+Submit a rating with an idempotency key (reuse the same key and body when retrying an unfinished Saga):
+
+```powershell
+Invoke-RestMethod -Method Post -Uri "http://localhost:8081/catalog/1/ratings" `
+  -Headers @{ "Idempotency-Key" = "rating-saga-001" } `
+  -ContentType "application/json" -Body '{"movieId":"550","rating":5}'
+Invoke-RestMethod "http://localhost:8081/catalog/sagas/rating-saga-001"
+```
+
+The Catalog service coordinates the write: it validates the movie, saves the user's rating in Ratings Data, then updates that user's contribution to Movie Info's aggregate. If the second participant definitively did not apply its write, the Saga restores the previous Ratings Data value (or removes the new one). If a timeout makes a participant's outcome uncertain, the Saga remains retryable; replay the same request with the same `Idempotency-Key` after the service recovers. Participant operation records make retries and compensations idempotent, and prevent a compensation from overwriting a newer rating.
+
 ## Notes
 
-`movie-catalog-service` owns the orchestration; each downstream service owns its data and REST API. Ratings are sample in-memory data. The catalog response wraps its list in an object rather than returning a bare JSON array. For production, put credentials in a secret store and do not commit them to the config repository.
+`movie-catalog-service` owns the orchestration; each downstream service owns its data and REST API. Ratings and movie-rating contributions are stored in separate file-backed H2 databases under `./data` by default; override them with `RATINGS_DB_URL`, `MOVIE_INFO_DB_URL`, and `CATALOG_DB_URL`. The Catalog database stores Saga state and an append-only audit trail, which is not rolled back during compensation. The catalog response wraps its list in an object rather than returning a bare JSON array. For production, use a managed database and put credentials in a secret store.
 
-The `movie-info-service` applies Resilience4j circuit breaker, retry, rate limiter, thread-pool bulkhead, and time limiter policies to its asynchronous movie lookup. The `movie-catalog-service` circuit breaker protects the aggregation endpoint and returns a degraded response on downstream failures.
+The `movie-info-service` applies Resilience4j circuit breaker, retry, rate limiter, thread-pool bulkhead, and time limiter policies to its asynchronous movie lookup. The `movie-catalog-service` circuit breaker protects the aggregation endpoint and returns a degraded response on downstream failures. A Saga response with `COMPLETED` means both rating writes succeeded; `COMPENSATED` means the previous rating state was restored; `COMPENSATION_FAILED` requires inspection of the Saga audit and participant operation statuses.

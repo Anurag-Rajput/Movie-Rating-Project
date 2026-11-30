@@ -5,3 +5,9 @@ target/
 .project
 .settings/
 *.log
+**/ratings-data*.mv.db
+**/ratings-data*.lock.db
+**/movie-info*.mv.db
+**/movie-info*.lock.db
+**/movie-catalog*.mv.db
+**/movie-catalog*.lock.db
