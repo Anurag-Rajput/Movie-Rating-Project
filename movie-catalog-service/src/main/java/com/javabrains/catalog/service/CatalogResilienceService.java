@@ -1,6 +1,7 @@
-package com.javabrains.catalog;
+package com.javabrains.catalog.service;
 
-import com.netflix.hystrix.contrib.javanica.annotation.HystrixCommand;
+import com.javabrains.catalog.model.CatalogResponse;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -11,7 +12,7 @@ public class CatalogResilienceService {
         this.catalogService = catalogService;
     }
 
-    @HystrixCommand(fallbackMethod = "getFallbackCatalog")
+    @CircuitBreaker(name = "catalog", fallbackMethod = "getFallbackCatalog")
     public CatalogResponse getCatalog(String userId) {
         return catalogService.getCatalog(userId);
     }

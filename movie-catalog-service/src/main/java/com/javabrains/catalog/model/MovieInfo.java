@@ -1,19 +1,25 @@
-package com.javabrains.movieinfo;
+package com.javabrains.catalog.model;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-
-public class MovieDbResponse {
-    private String title;
+public class MovieInfo {
+    private String movieId;
+    private String name;
     private String overview;
-    @JsonProperty("poster_path")
     private String posterPath;
 
-    public String getTitle() {
-        return title;
+    public String getMovieId() {
+        return movieId;
     }
 
-    public void setTitle(String title) {
-        this.title = title;
+    public void setMovieId(String movieId) {
+        this.movieId = movieId;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
     }
 
     public String getOverview() {

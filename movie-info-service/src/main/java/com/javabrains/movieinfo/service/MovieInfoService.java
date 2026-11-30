@@ -1,10 +1,18 @@
-package com.javabrains.movieinfo;
+package com.javabrains.movieinfo.service;
 
 import java.net.URI;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
-import com.netflix.hystrix.contrib.javanica.annotation.HystrixCommand;
+import java.util.concurrent.CompletableFuture;
+import com.javabrains.movieinfo.config.MovieDbProperties;
+import com.javabrains.movieinfo.model.MovieDbResponse;
+import com.javabrains.movieinfo.model.MovieInfo;
+import io.github.resilience4j.bulkhead.annotation.Bulkhead;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
+import io.github.resilience4j.retry.annotation.Retry;
+import io.github.resilience4j.timelimiter.annotation.TimeLimiter;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -30,8 +38,16 @@ public class MovieInfoService {
         this.sampleMovies = Collections.unmodifiableMap(movies);
     }
 
-    @HystrixCommand(fallbackMethod = "getFallbackInfo")
-    public MovieInfo getMovieInfo(String movieId) {
+    @CircuitBreaker(name = "movieInfo", fallbackMethod = "getFallbackInfo")
+    @Retry(name = "movieInfo")
+    @RateLimiter(name = "movieInfo")
+    @Bulkhead(name = "movieInfo", type = Bulkhead.Type.THREADPOOL, fallbackMethod = "getFallbackInfo")
+    @TimeLimiter(name = "movieInfo")
+    public CompletableFuture<MovieInfo> getMovieInfo(String movieId) {
+        return CompletableFuture.supplyAsync(() -> loadMovieInfo(movieId));
+    }
+
+    private MovieInfo loadMovieInfo(String movieId) {
         if (apiKey.trim().isEmpty()) {
             return sampleMovies.getOrDefault(movieId,
                     new MovieInfo(movieId, "Movie " + movieId, "Movie information is not configured.", null));
@@ -49,12 +65,12 @@ public class MovieInfoService {
         return new MovieInfo(movieId, response.getTitle(), response.getOverview(), response.getPosterPath());
     }
 
-    public MovieInfo getFallbackInfo(String movieId, Throwable cause) {
+    public CompletableFuture<MovieInfo> getFallbackInfo(String movieId, Throwable cause) {
         MovieInfo sample = sampleMovies.get(movieId);
         if (sample != null) {
-            return sample;
+            return CompletableFuture.completedFuture(sample);
         }
-        return new MovieInfo(movieId, "Movie " + movieId,
-                "Movie information is temporarily unavailable.", null);
+        return CompletableFuture.completedFuture(new MovieInfo(movieId, "Movie " + movieId,
+                "Movie information is temporarily unavailable.", null));
     }
 }

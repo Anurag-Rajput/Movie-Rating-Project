@@ -1,18 +1,18 @@
-package com.javabrains.ratings;
+package com.javabrains.ratings.service;
 
+import com.javabrains.ratings.model.Rating;
+import com.javabrains.ratings.model.UserRatings;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.stereotype.Service;
 
-@RestController
-public class RatingsDataController {
+@Service
+public class RatingsDataService {
     private final Map<String, UserRatings> ratingsByUser = new ConcurrentHashMap<>();
 
-    public RatingsDataController() {
+    public RatingsDataService() {
         ratingsByUser.put("1", new UserRatings(Arrays.asList(
                 new Rating("550", 4),
                 new Rating("603", 5),
@@ -22,8 +22,7 @@ public class RatingsDataController {
                 new Rating("155", 4))));
     }
 
-    @GetMapping("/ratingsdata/users/{userId}")
-    public UserRatings getRatings(@PathVariable String userId) {
+    public UserRatings getRatings(String userId) {
         return ratingsByUser.getOrDefault(userId, new UserRatings(Collections.emptyList()));
     }
 }

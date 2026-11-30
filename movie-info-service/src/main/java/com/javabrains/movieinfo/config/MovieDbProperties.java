@@ -1,4 +1,4 @@
-package com.javabrains.movieinfo;
+package com.javabrains.movieinfo.config;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 

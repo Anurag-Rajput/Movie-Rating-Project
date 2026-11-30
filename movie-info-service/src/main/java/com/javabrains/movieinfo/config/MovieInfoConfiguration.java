@@ -1,4 +1,4 @@
-package com.javabrains.movieinfo;
+package com.javabrains.movieinfo.config;
 
 import java.time.Duration;
 import org.springframework.boot.web.client.RestTemplateBuilder;

@@ -1,17 +1,19 @@
-package com.javabrains.catalog;
+package com.javabrains.catalog.model;
 
-public class MovieInfo {
-    private String movieId;
+public class CatalogItem {
     private String name;
     private String overview;
     private String posterPath;
+    private int rating;
 
-    public String getMovieId() {
-        return movieId;
+    public CatalogItem() {
     }
 
-    public void setMovieId(String movieId) {
-        this.movieId = movieId;
+    public CatalogItem(String name, String overview, String posterPath, int rating) {
+        this.name = name;
+        this.overview = overview;
+        this.posterPath = posterPath;
+        this.rating = rating;
     }
 
     public String getName() {
@@ -36,5 +38,13 @@ public class MovieInfo {
 
     public void setPosterPath(String posterPath) {
         this.posterPath = posterPath;
+    }
+
+    public int getRating() {
+        return rating;
+    }
+
+    public void setRating(int rating) {
+        this.rating = rating;
     }
 }

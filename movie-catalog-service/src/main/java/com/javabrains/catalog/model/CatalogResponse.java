@@ -1,4 +1,4 @@
-package com.javabrains.catalog;
+package com.javabrains.catalog.model;
 
 import java.util.ArrayList;
 import java.util.List;

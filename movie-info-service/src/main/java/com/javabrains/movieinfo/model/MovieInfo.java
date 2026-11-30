@@ -1,4 +1,4 @@
-package com.javabrains.movieinfo;
+package com.javabrains.movieinfo.model;
 
 public class MovieInfo {
     private String movieId;

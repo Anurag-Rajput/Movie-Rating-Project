@@ -1,7 +1,12 @@
-package com.javabrains.catalog;
+package com.javabrains.catalog.service;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.javabrains.catalog.model.CatalogItem;
+import com.javabrains.catalog.model.CatalogResponse;
+import com.javabrains.catalog.model.MovieInfo;
+import com.javabrains.catalog.model.Rating;
+import com.javabrains.catalog.model.UserRatings;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 

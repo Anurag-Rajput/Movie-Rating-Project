@@ -1,4 +1,4 @@
-package com.javabrains.catalog;
+package com.javabrains.catalog.config;
 
 import java.time.Duration;
 import org.springframework.boot.web.client.RestTemplateBuilder;

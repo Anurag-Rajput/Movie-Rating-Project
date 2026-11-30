@@ -1,5 +1,8 @@
-package com.javabrains.movieinfo;
+package com.javabrains.movieinfo.controller;
 
+import com.javabrains.movieinfo.model.MovieInfo;
+import com.javabrains.movieinfo.service.MovieInfoService;
+import java.util.concurrent.CompletableFuture;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
@@ -13,7 +16,7 @@ public class MovieInfoController {
     }
 
     @GetMapping("/movies/{movieId}")
-    public MovieInfo getMovieInfo(@PathVariable String movieId) {
+    public CompletableFuture<MovieInfo> getMovieInfo(@PathVariable String movieId) {
         return movieInfoService.getMovieInfo(movieId);
     }
 }

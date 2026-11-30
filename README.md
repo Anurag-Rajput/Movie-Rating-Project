@@ -3,10 +3,10 @@
 A runnable, multi-module recreation of the Java Brains microservices series:
 
 - **Level 1:** movie catalog, movie information, and ratings services; Eureka discovery and client-side load-balanced REST calls.
-- **Level 2:** request timeouts, Hystrix circuit breakers, and explicit fallback responses.
+- **Level 2:** Resilience4j circuit breakers, retries, rate limiting, bulkheads, time limits, and explicit fallback responses.
 - **Level 3:** Spring Cloud Config, `@Value` and typed `@ConfigurationProperties`, profile-specific configuration, and runtime refresh.
 
-The sample uses the tutorial-era stack (Spring Boot 2.3.12, Spring Cloud Hoxton, Netflix Eureka/Ribbon/Hystrix) so the examples match the videos. These Netflix components are end-of-life; use Java 8–15 for this older stack.
+The sample uses Spring Boot 2.3.12 and Spring Cloud Hoxton for Eureka/Ribbon, with Resilience4j replacing the retired Hystrix library. The Spring Cloud Netflix components are end-of-life; use Java 8–15 for this older stack.
 
 ## Run
 
@@ -39,7 +39,7 @@ Set `MOVIEDB_API_KEY` to use live movie metadata; without it, the movie-info ser
 ## API
 
 - `GET http://localhost:8081/catalog/1` — aggregated user catalog.
-- `GET http://localhost:8081/catalog-resilient/1` — same catalog behind a Hystrix circuit breaker.
+- `GET http://localhost:8081/catalog-resilient/1` — same catalog behind a Resilience4j circuit breaker.
 - `GET http://localhost:8081/configuration` — externally configured message.
 - `POST http://localhost:8081/actuator/refresh` — reload refresh-scoped config from Config Server.
 - `GET http://localhost:8082/movies/550` — movie details.
@@ -57,3 +57,5 @@ Invoke-RestMethod "http://localhost:8081/configuration"
 ## Notes
 
 `movie-catalog-service` owns the orchestration; each downstream service owns its data and REST API. Ratings are sample in-memory data. The catalog response wraps its list in an object rather than returning a bare JSON array. For production, put credentials in a secret store and do not commit them to the config repository.
+
+The `movie-info-service` applies Resilience4j circuit breaker, retry, rate limiter, thread-pool bulkhead, and time limiter policies to its asynchronous movie lookup. The `movie-catalog-service` circuit breaker protects the aggregation endpoint and returns a degraded response on downstream failures.

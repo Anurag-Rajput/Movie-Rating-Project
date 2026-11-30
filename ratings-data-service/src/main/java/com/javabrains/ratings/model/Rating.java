@@ -1,4 +1,4 @@
-package com.javabrains.ratings;
+package com.javabrains.ratings.model;
 
 public class Rating {
     private String movieId;

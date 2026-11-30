@@ -1,4 +1,4 @@
-package com.javabrains.catalog;
+package com.javabrains.catalog.model;
 
 public class Rating {
     private String movieId;
