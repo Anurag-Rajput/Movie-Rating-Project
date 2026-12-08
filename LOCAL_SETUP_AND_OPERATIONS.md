@@ -1,10 +1,10 @@
 # Local Setup and Operations Guide
 
-This guide explains how to run the five applications locally, what each operation does, which microservice concepts it demonstrates, and how to discuss those concepts in an interview.
+This guide explains how to run the six applications locally, what each operation does, which microservice concepts it demonstrates, and how to discuss those concepts in an interview.
 
 ## 1. What is in this project?
 
-The project has five independently runnable Spring Boot applications:
+The project has six independently runnable Spring Boot applications:
 
 | Module | Default port | Responsibility |
 | --- | ---: | --- |
@@ -13,17 +13,20 @@ The project has five independently runnable Spring Boot applications:
 | `ratings-data-service` | 8083 | Owns users' movie ratings and the rating participant's Saga operation records. |
 | `movie-info-service` | 8082 | Supplies movie details, owns per-user movie rating contributions, and returns aggregate rating summaries. |
 | `movie-catalog-service` | 8081 | Aggregates the catalog read and orchestrates the distributed rating Saga. |
+| `api-gateway` | 8080 | Client-facing Spring Cloud Gateway; routes requests to application services through Eureka. |
 
-There is no API gateway in this project. Clients call the Catalog service directly; it calls the participant services through Eureka-discovered service names. Eureka and Config Server are infrastructure services, not Saga participants.
+Clients call the API Gateway, which routes requests to the services through Eureka-discovered service names. Catalog also calls the participant services directly through Eureka. The service ports remain available for local troubleshooting. Eureka and Config Server are infrastructure services, not Saga participants.
 
-The root `pom.xml` is a Maven parent/aggregator: it lists the five modules, centralizes compatible dependency versions, and configures Java compilation. `mvn clean package` builds the child applications; the root project itself is not a sixth runtime service.
+The root `pom.xml` is a Maven parent/aggregator: it lists the six modules, centralizes compatible dependency versions, and configures Java compilation. `mvn clean package` builds the child applications; the root project itself is not a runtime service.
 
 ### Main request paths
 
 ```text
 Browser / API client
        |
-       +----> Movie Catalog (8081)
+       +----> API Gateway (8080)
+                    |
+                    +----> Movie Catalog (8081)
                     |             \
                     |              \----> Ratings Data (8083)
                     |                     user rating + operation record
@@ -31,7 +34,7 @@ Browser / API client
                     +--------------------> Movie Info (8082)
                                           movie details + contribution + aggregate
 
-All three application services register with Eureka (8761).
+All four application services register with Eureka (8761).
 The applications load external properties from Config Server (8888).
 ```
 
@@ -72,7 +75,7 @@ mvn -pl movie-catalog-service -am package
 
 ## 4. Start all services locally
 
-Open five PowerShell terminals, each with its working directory set to the project root. Keep each terminal open while using the service. Start them in this order:
+Open six PowerShell terminals, each with its working directory set to the project root. Keep each terminal open while using the service. Start them in this order:
 
 **Terminal 1 — Eureka**
 
@@ -108,6 +111,14 @@ mvn -pl movie-info-service spring-boot:run
 mvn -pl movie-catalog-service spring-boot:run
 ```
 
+**Terminal 6 — API Gateway**
+
+```powershell
+mvn -pl api-gateway spring-boot:run
+```
+
+The Gateway registers with Eureka and listens on `http://localhost:8080`. It routes `/catalog/**`, `/catalog-resilient/**`, `/configuration`, and `/otp/**` to Catalog; `/movies/**` and `/rating-contributions/**` to Movie Info; and `/ratingsdata/**` to Ratings Data. The Gateway does not expose downstream actuator endpoints; use service ports for direct health checks and Catalog's `/actuator/refresh`.
+
 Config Server and Eureka should be available before starting the application services. Those services register with Eureka and use Config Server for external configuration. When they are up, open `http://localhost:8761` and check that `MOVIE-CATALOG-SERVICE`, `MOVIE-INFO-SERVICE`, and `RATINGS-DATA-SERVICE` appear in the registry.
 
 ### Configuration and local data
@@ -120,6 +131,7 @@ Config Server and Eureka should be available before starting the application ser
 - Without `MOVIEDB_API_KEY`, Movie Info uses local sample movie records. Saga movie validation succeeds for sample IDs `550`, `603`, `13`, and `155`. Configure `MOVIEDB_API_KEY` to validate and retrieve movie details from The Movie Database (TMDB).
 - `CONFIG_SERVER_URI` and `EUREKA_SERVER_URI` override the default Config Server and Eureka URLs.
 - The Catalog OTP demo requires an existing Redis instance. Configure it with Spring Boot's `SPRING_DATA_REDIS_HOST`, `SPRING_DATA_REDIS_PORT`, and optional `SPRING_DATA_REDIS_PASSWORD` environment variables.
+- Distributed tracing is enabled for the Gateway and business services. The default OTLP endpoint is `http://localhost:4318/v1/traces`, and the default local sampling probability is 100%; override with `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` and `TRACING_SAMPLING_PROBABILITY`.
 
 PowerShell environment variables apply to processes started from that same terminal. For example:
 
@@ -130,12 +142,25 @@ mvn -pl movie-info-service spring-boot:run
 
 Do not commit API keys or database credentials to source control.
 
+### OpenTelemetry traces
+
+Download and extract the Jaeger Windows AMD64 archive from the [Jaeger v1.62.0 release](https://github.com/jaegertracing/jaeger/releases/tag/v1.62.0). In a terminal opened in the extracted folder, run:
+
+```text
+jaeger-all-in-one.exe
+```
+
+Jaeger receives OTLP/HTTP directly on port 4318 and serves its UI at `http://localhost:16686`. No container runtime or separate OpenTelemetry Collector is needed. With Jaeger running, call an endpoint such as `http://localhost:8080/catalog/1`, then select a service in Jaeger and search for the trace. Stop Jaeger with `Ctrl+C`.
+
+Sampling defaults to 100% for this local demo. Set a lower `TRACING_SAMPLING_PROBABILITY` for production traffic. Avoid adding OTPs, credentials, or other sensitive values to logs or span attributes.
+
 ### Check service health and configuration
 
 ```powershell
 Invoke-RestMethod "http://localhost:8081/actuator/health"
 Invoke-RestMethod "http://localhost:8082/actuator/health"
 Invoke-RestMethod "http://localhost:8083/actuator/health"
+Invoke-RestMethod "http://localhost:8080/actuator/health"
 Invoke-RestMethod "http://localhost:8888/movie-catalog-service/default"
 ```
 
@@ -143,12 +168,12 @@ The first three calls use Spring Boot Actuator's health endpoint. The last asks 
 
 ## 5. Perform the application operations
 
-The examples use PowerShell's `Invoke-RestMethod`. Catalog is the normal entry point for client operations; participant mutation endpoints are documented separately for understanding and controlled troubleshooting.
+The examples use PowerShell's `Invoke-RestMethod`. Use the Gateway at port 8080 as the normal entry point for client operations; participant mutation endpoints are documented separately for understanding and controlled troubleshooting.
 
 ### 5.1 Read a user's movie catalog
 
 ```powershell
-Invoke-RestMethod "http://localhost:8081/catalog/1"
+Invoke-RestMethod "http://localhost:8080/catalog/1"
 ```
 
 Catalog asks Ratings Data for user `1`'s ratings, then asks Movie Info for each movie's details and aggregate rating summary. It returns a catalog response containing the combined data. This is a synchronous service-composition/read-aggregation flow, not a Saga and not a distributed write transaction. The exact data depends on the local sample records and persisted H2 state.
@@ -164,7 +189,7 @@ Catalog asks Ratings Data for user `1`'s ratings, then asks Movie Info for each 
 ### 5.2 Read through the resilient Catalog endpoint
 
 ```powershell
-Invoke-RestMethod "http://localhost:8081/catalog-resilient/1"
+Invoke-RestMethod "http://localhost:8080/catalog-resilient/1"
 ```
 
 This returns the same kind of catalog through the Catalog circuit-breaker-protected path. If downstream calls fail repeatedly, the circuit breaker can open and the service can return its configured degraded/fallback response rather than continuing to issue calls that are likely to fail.
@@ -182,7 +207,7 @@ The Catalog circuit breaker is configured with a sliding window of 10 calls, a m
 ### 5.3 Get movie details and its rating aggregate
 
 ```powershell
-Invoke-RestMethod "http://localhost:8082/movies/550"
+Invoke-RestMethod "http://localhost:8080/movies/550"
 ```
 
 Movie Info retrieves movie metadata and adds the current average rating and rating count from its local contribution data. With no TMDB key, known sample IDs use local records. The Saga validation endpoint uses a stricter check: an unknown ID is rejected before the Saga applies business writes.
@@ -197,7 +222,7 @@ Movie Info retrieves movie metadata and adds the current average rating and rati
 ### 5.4 Read ratings for a user
 
 ```powershell
-Invoke-RestMethod "http://localhost:8083/ratingsdata/users/1"
+Invoke-RestMethod "http://localhost:8080/ratingsdata/users/1"
 ```
 
 This reads the Ratings Data service's user-rating view. It is useful for checking the rating participant's result after a Saga. The response is owned by Ratings Data; Catalog normally reads it on behalf of the application client when building the catalog.
@@ -213,7 +238,7 @@ $headers = @{ "Idempotency-Key" = "rating-saga-001" }
 $body = @{ movieId = "550"; rating = 5 } | ConvertTo-Json
 
 Invoke-RestMethod -Method Post `
-  -Uri "http://localhost:8081/catalog/1/ratings" `
+  -Uri "http://localhost:8080/catalog/1/ratings" `
   -Headers $headers `
   -ContentType "application/json" `
   -Body $body
@@ -248,7 +273,7 @@ This is an **orchestrated Saga**: one service coordinates a sequence of local tr
 ### 5.6 Inspect Saga status and audit events
 
 ```powershell
-Invoke-RestMethod "http://localhost:8081/catalog/sagas/rating-saga-001"
+Invoke-RestMethod "http://localhost:8080/catalog/sagas/rating-saga-001"
 ```
 
 Use the exact key sent in `Idempotency-Key`. The response contains the Saga's current state and its ordered audit events. This is the primary way to learn which participant step succeeded, failed, or needs recovery.
@@ -298,7 +323,7 @@ mvn -pl movie-catalog-service spring-boot:run
 Request a code. The response does not contain the OTP; copy it from the Catalog terminal's development log:
 
 ```powershell
-Invoke-RestMethod -Method Post -Uri "http://localhost:8081/otp/request" `
+Invoke-RestMethod -Method Post -Uri "http://localhost:8080/otp/request" `
   -ContentType "application/json" -Body '{"subjectId":"user-123","purpose":"LOGIN"}'
 ```
 
@@ -307,7 +332,7 @@ Verify it with the same subject and purpose:
 ```powershell
 $code = Read-Host "OTP from the Catalog log"
 $body = @{ subjectId = "user-123"; purpose = "LOGIN"; code = $code } | ConvertTo-Json
-Invoke-RestMethod -Method Post -Uri "http://localhost:8081/otp/verify" `
+Invoke-RestMethod -Method Post -Uri "http://localhost:8080/otp/verify" `
   -ContentType "application/json" -Body $body
 ```
 
@@ -374,7 +399,7 @@ The policies protect the metadata lookup endpoint. Saga validation uses Movie In
 The local Config Server serves `config-repo` in its native profile. The Catalog's message is defined in `config-repo/movie-catalog-service.properties` and can be read with:
 
 ```powershell
-Invoke-RestMethod "http://localhost:8081/configuration"
+Invoke-RestMethod "http://localhost:8080/configuration"
 ```
 
 To demonstrate refresh, change `catalog.message` in the relevant file in `config-repo`, then ask the running Catalog service to refresh:
@@ -385,7 +410,7 @@ Invoke-RestMethod -Method Post `
   -ContentType "application/json" `
   -Body "{}"
 
-Invoke-RestMethod "http://localhost:8081/configuration"
+Invoke-RestMethod "http://localhost:8080/configuration"
 ```
 
 The `/configuration` endpoint reports the current message and active Spring profiles. `@RefreshScope` allows the refresh-scoped bean to be recreated with the updated value. This is runtime configuration refresh, not a redeployment and not a refresh of every arbitrary application property.
@@ -410,8 +435,8 @@ Use a private repository and appropriate credential management for non-public co
 
 ## 8. Suggested end-to-end practice sequence
 
-1. Start Eureka, Config Server, Ratings Data, Movie Info, and Catalog in separate terminals.
-2. Confirm the three application services appear in Eureka.
+1. Start Eureka, Config Server, Ratings Data, Movie Info, Catalog, and API Gateway in separate terminals.
+2. Confirm the four application services appear in Eureka.
 3. Read `GET /catalog/1` and `GET /movies/550`.
 4. Submit a rating with a new idempotency key.
 5. Read the Saga status and event history, then query the user's Ratings Data and Movie Info aggregate.
@@ -435,4 +460,4 @@ Use a private repository and appropriate credential management for non-public co
 
 ## 10. Interview recap
 
-Be ready to draw the write sequence and explain that Catalog orchestrates local transactions rather than opening a single distributed transaction. Explain why the Saga key is stable across retries, why participants store their own operation status and previous values, and why compensation is a new guarded business operation rather than a rollback. Be able to distinguish the Saga's eventual consistency and audit trail from the synchronous catalog read aggregation, and distinguish Resilience4j's circuit breaker, retry, rate limiter, bulkhead, and time limiter. Finally, explain Eureka as service discovery and Config Server as externalized configuration; neither one is a Saga participant.
+Be ready to draw the write sequence and explain that Catalog orchestrates local transactions rather than opening a single distributed transaction. Explain why the Saga key is stable across retries, why participants store their own operation status and previous values, and why compensation is a new guarded business operation rather than a rollback. Be able to distinguish the Saga's eventual consistency and audit trail from the synchronous catalog read aggregation, and distinguish Resilience4j's circuit breaker, retry, rate limiter, bulkhead, and time limiter. Finally, explain the API Gateway as the client-facing routing layer, Eureka as service discovery, and Config Server as externalized configuration; none is a Saga participant.

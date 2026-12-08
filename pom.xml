@@ -13,6 +13,7 @@
         <module>ratings-data-service</module>
         <module>movie-info-service</module>
         <module>movie-catalog-service</module>
+        <module>api-gateway</module>
     </modules>
 
     <properties>

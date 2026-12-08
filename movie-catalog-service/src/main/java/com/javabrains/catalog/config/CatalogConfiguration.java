@@ -1,6 +1,7 @@
 package com.javabrains.catalog.config;
 
 import java.time.Duration;
+import io.micrometer.observation.ObservationRegistry;
 import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -11,11 +12,13 @@ import org.springframework.web.client.RestClient;
 public class CatalogConfiguration {
     @Bean
     @LoadBalanced
-    public RestClient.Builder loadBalancedRestClientBuilder() {
+    public RestClient.Builder loadBalancedRestClientBuilder(ObservationRegistry observationRegistry) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofMillis(1000));
         requestFactory.setReadTimeout(Duration.ofMillis(2000));
-        return RestClient.builder().requestFactory(requestFactory);
+        return RestClient.builder()
+                .requestFactory(requestFactory)
+                .observationRegistry(observationRegistry);
     }
 
     @Bean
