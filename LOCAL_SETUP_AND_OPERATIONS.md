@@ -119,6 +119,7 @@ Config Server and Eureka should be available before starting the application ser
 - Override the database JDBC URLs with `CATALOG_DB_URL`, `MOVIE_INFO_DB_URL`, and `RATINGS_DB_URL`. Database credentials can be set with the corresponding `*_DB_USER` and `*_DB_PASSWORD` environment variables.
 - Without `MOVIEDB_API_KEY`, Movie Info uses local sample movie records. Saga movie validation succeeds for sample IDs `550`, `603`, `13`, and `155`. Configure `MOVIEDB_API_KEY` to validate and retrieve movie details from The Movie Database (TMDB).
 - `CONFIG_SERVER_URI` and `EUREKA_SERVER_URI` override the default Config Server and Eureka URLs.
+- The Catalog OTP demo requires an existing Redis instance. Configure it with Spring Boot's `SPRING_DATA_REDIS_HOST`, `SPRING_DATA_REDIS_PORT`, and optional `SPRING_DATA_REDIS_PASSWORD` environment variables.
 
 PowerShell environment variables apply to processes started from that same terminal. For example:
 
@@ -279,6 +280,38 @@ If a network timeout makes a participant's outcome uncertain, the Catalog audit 
 - **Why keep audit events after compensation?** Compensation changes business state but should not erase the history of what happened. The audit trail supports troubleshooting and operational recovery.
 - **What does HTTP 202 mean here?** Processing is not yet complete; use the Saga status endpoint and replay the idempotent request when recovery is needed.
 - **How does the implementation handle a timeout after a participant write?** It queries the participant's operation status. If it cannot establish the outcome, it records a recovery-needed state and waits for replay rather than assuming success or failure.
+
+### 5.7 Request and verify a development OTP
+
+The OTP endpoints use the existing Redis instance. Console delivery is enabled only with the `local` profile; the default profile refuses OTP requests. Stop the normal Catalog process, then start it from PowerShell with a secret and Redis connection:
+
+```powershell
+$secretBytes = New-Object byte[] 32
+[System.Security.Cryptography.RandomNumberGenerator]::Fill($secretBytes)
+$env:OTP_HASH_SECRET = [Convert]::ToBase64String($secretBytes)
+$env:SPRING_PROFILES_ACTIVE = "local"
+$env:SPRING_DATA_REDIS_HOST = "localhost"
+$env:SPRING_DATA_REDIS_PORT = "6379"
+mvn -pl movie-catalog-service spring-boot:run
+```
+
+Request a code. The response does not contain the OTP; copy it from the Catalog terminal's development log:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri "http://localhost:8081/otp/request" `
+  -ContentType "application/json" -Body '{"subjectId":"user-123","purpose":"LOGIN"}'
+```
+
+Verify it with the same subject and purpose:
+
+```powershell
+$code = Read-Host "OTP from the Catalog log"
+$body = @{ subjectId = "user-123"; purpose = "LOGIN"; code = $code } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "http://localhost:8081/otp/verify" `
+  -ContentType "application/json" -Body $body
+```
+
+Codes are HMAC-hashed in Redis, expire after five minutes, and are consumed on successful verification. Verification is limited to five attempts; issuance is limited per subject and client address. `OTP_HASH_SECRET` must be at least 32 bytes and must be shared across Catalog instances. Console delivery is for local development only—not production. A real delivery provider and authentication are required before exposing OTP endpoints publicly.
 
 ## 6. Participant Saga APIs
 

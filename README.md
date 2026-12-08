@@ -46,6 +46,7 @@ Set `MOVIEDB_API_KEY` to use live movie metadata; without it, the movie-info ser
 - `POST http://localhost:8081/actuator/refresh` — reload refresh-scoped config from Config Server.
 - `GET http://localhost:8082/movies/550` — movie details.
 - `GET http://localhost:8083/ratingsdata/users/1` — ratings for a user.
+- `POST http://localhost:8081/otp/request` and `POST http://localhost:8081/otp/verify` — development OTP flow backed by Redis.
 - `http://localhost:8761` — Eureka dashboard.
 - `http://localhost:8888/movie-catalog-service/default` — resolved catalog configuration.
 
@@ -72,3 +73,5 @@ The Catalog service coordinates the write: it validates the movie, saves the use
 `movie-catalog-service` owns the orchestration; each downstream service owns its data and REST API. Ratings and movie-rating contributions are stored in separate file-backed H2 databases under `./data` by default; override them with `RATINGS_DB_URL`, `MOVIE_INFO_DB_URL`, and `CATALOG_DB_URL`. The Catalog database stores Saga state and an append-only audit trail, which is not rolled back during compensation. The catalog response wraps its list in an object rather than returning a bare JSON array. For production, use a managed database and put credentials in a secret store.
 
 The `movie-info-service` applies Resilience4j circuit breaker, retry, rate limiter, thread-pool bulkhead, and time limiter policies to its asynchronous movie lookup. The `movie-catalog-service` circuit breaker protects the aggregation endpoint and returns a degraded response on downstream failures. A Saga response with `COMPLETED` means both rating writes succeeded; `COMPENSATED` means the previous rating state was restored; `COMPENSATION_FAILED` requires inspection of the Saga audit and participant operation statuses.
+
+The OTP endpoints use the existing Redis instance configured with `SPRING_DATA_REDIS_*`. OTPs are HMAC-hashed in Redis, expire after five minutes, are consumed once, and have request/verification limits. Console delivery is disabled by default; enable the `local` Spring profile for development only. Set a random `OTP_HASH_SECRET` of at least 32 bytes. Console delivery is not suitable for production; use a real delivery provider and authentication before exposing these endpoints publicly.
