@@ -39,7 +39,7 @@ For a rating write, Catalog is the Saga orchestrator. Ratings Data and Movie Inf
 
 ## 2. Prerequisites
 
-- JDK 8, matching the project's Java source/target configuration.
+- JDK 17 or newer. The project compiles for Java 17.
 - Maven installed and available as `mvn` in PowerShell.
 - A terminal opened in the repository root, the directory containing the root `pom.xml`.
 
@@ -50,7 +50,7 @@ java -version
 mvn -version
 ```
 
-The project uses Spring Boot 2.3.12, Spring Cloud Hoxton.SR12, and Resilience4j 1.7.0. This is an older Spring Cloud Netflix stack; use a compatible JDK rather than upgrading individual versions independently.
+The project uses Spring Boot 3.2, Spring Cloud 2023, Spring Data JPA, and Resilience4j 2.2.0. Catalog makes synchronous downstream calls with Spring `RestClient` and Spring Cloud LoadBalancer.
 
 ## 3. Build the project
 

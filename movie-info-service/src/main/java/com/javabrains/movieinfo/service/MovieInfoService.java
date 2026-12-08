@@ -18,20 +18,20 @@ import io.github.resilience4j.timelimiter.annotation.TimeLimiter;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 @Service
 public class MovieInfoService {
-    private final RestTemplate restTemplate;
+    private final RestClient restClient;
     private final String apiKey;
     private final Map<String, MovieInfo> sampleMovies;
     private final MovieRatingService movieRatingService;
 
-    public MovieInfoService(RestTemplate restTemplate, MovieDbProperties properties,
+    public MovieInfoService(RestClient restClient, MovieDbProperties properties,
             MovieRatingService movieRatingService) {
-        this.restTemplate = restTemplate;
+        this.restClient = restClient;
         this.apiKey = properties.getApiKey();
         this.movieRatingService = movieRatingService;
         Map<String, MovieInfo> movies = new HashMap<>();
@@ -84,7 +84,7 @@ public class MovieInfoService {
                 .build()
                 .encode()
                 .toUri();
-        MovieDbResponse response = restTemplate.getForObject(uri, MovieDbResponse.class);
+        MovieDbResponse response = restClient.get().uri(uri).retrieve().body(MovieDbResponse.class);
         if (response == null) {
             throw new IllegalStateException("Movie database returned an empty response for " + movieId);
         }

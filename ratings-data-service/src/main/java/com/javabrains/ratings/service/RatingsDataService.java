@@ -4,7 +4,6 @@ import com.javabrains.ratings.model.Rating;
 import com.javabrains.ratings.model.SagaOperationResult;
 import com.javabrains.ratings.model.UserRatings;
 import com.javabrains.ratings.repository.RatingsDataRepository;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import org.springframework.boot.ApplicationArguments;

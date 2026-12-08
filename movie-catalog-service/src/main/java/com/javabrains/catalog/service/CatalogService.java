@@ -8,27 +8,31 @@ import com.javabrains.catalog.model.MovieInfo;
 import com.javabrains.catalog.model.Rating;
 import com.javabrains.catalog.model.UserRatings;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 @Service
 public class CatalogService {
-    private final RestTemplate restTemplate;
+    private final RestClient restClient;
 
-    public CatalogService(RestTemplate restTemplate) {
-        this.restTemplate = restTemplate;
+    public CatalogService(RestClient restClient) {
+        this.restClient = restClient;
     }
 
     public CatalogResponse getCatalog(String userId) {
-        UserRatings ratings = restTemplate.getForObject(
-                "http://ratings-data-service/ratingsdata/users/{userId}", UserRatings.class, userId);
+        UserRatings ratings = restClient.get()
+                .uri("http://ratings-data-service/ratingsdata/users/{userId}", userId)
+                .retrieve()
+                .body(UserRatings.class);
         if (ratings == null || ratings.getUserRatings() == null) {
             throw new IllegalStateException("Ratings service returned an empty response for user " + userId);
         }
 
         List<CatalogItem> catalog = new ArrayList<>();
         for (Rating rating : ratings.getUserRatings()) {
-            MovieInfo movie = restTemplate.getForObject(
-                    "http://movie-info-service/movies/{movieId}", MovieInfo.class, rating.getMovieId());
+            MovieInfo movie = restClient.get()
+                    .uri("http://movie-info-service/movies/{movieId}", rating.getMovieId())
+                    .retrieve()
+                    .body(MovieInfo.class);
             if (movie == null) {
                 throw new IllegalStateException("Movie info service returned an empty response for movie "
                         + rating.getMovieId());

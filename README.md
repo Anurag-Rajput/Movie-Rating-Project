@@ -6,7 +6,7 @@ A runnable, multi-module recreation of the Java Brains microservices series:
 - **Level 2:** Resilience4j circuit breakers, retries, rate limiting, bulkheads, time limits, and explicit fallback responses.
 - **Level 3:** Spring Cloud Config, `@Value` and typed `@ConfigurationProperties`, profile-specific configuration, and runtime refresh.
 
-The sample uses Spring Boot 2.3.12 and Spring Cloud Hoxton for Eureka/Ribbon, with Resilience4j replacing the retired Hystrix library. The Spring Cloud Netflix components are end-of-life; use Java 8–15 for this older stack.
+The sample uses Java 17, Spring Boot 3.2, Spring Cloud 2023, Spring Data JPA, and Resilience4j. Catalog uses Spring's synchronous `RestClient` with Spring Cloud LoadBalancer for Eureka-discovered service calls.
 
 ## Run
 
